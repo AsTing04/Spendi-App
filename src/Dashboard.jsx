@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from './supabaseClient';
-import { PlusCircle, Trash2, ArrowUpRight, ArrowDownRight, Wallet, Calendar } from 'lucide-react';
+import { PlusCircle, Trash2, ArrowUpRight, ArrowDownRight, Wallet, Calendar, Eye, EyeOff } from 'lucide-react';
 
 const formatCurrency = (amount) => {
   return new Intl.NumberFormat('en-PH', {
@@ -17,7 +17,8 @@ export default function Dashboard({ session }) {
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState('Food');
   const [type, setType] = useState('expense');
-  const [groupBy, setGroupBy] = useState('daily'); // Default to 'daily'
+  const [groupBy, setGroupBy] = useState('daily');
+  const [hideItems, setHideItems] = useState(false); // 👈 Toggle to hide/show expense items
   const [loading, setLoading] = useState(false);
 
   const expenseCategories = ['Food', 'Transpo', 'Bills', 'Others'];
@@ -71,7 +72,6 @@ export default function Dashboard({ session }) {
     if (!error) fetchExpenses();
   };
 
-  // Date Formatting Helpers
   const getDayGroupKey = (dateString) => {
     const date = new Date(dateString);
     return date.toLocaleDateString('en-US', {
@@ -95,7 +95,6 @@ export default function Dashboard({ session }) {
     return `Week of ${monday.toLocaleDateString('default', { month: 'short', day: 'numeric', year: 'numeric' })}`;
   };
 
-  // Grouping Logic
   const groupTransactions = () => {
     if (groupBy === 'all') return { 'All Transactions': expenses };
 
@@ -113,12 +112,10 @@ export default function Dashboard({ session }) {
 
   const groupedExpenses = groupTransactions();
 
-  // Overall Totals
   const totalIncome = expenses.filter((i) => i.type === 'income').reduce((acc, i) => acc + Number(i.amount), 0);
   const totalExpenses = expenses.filter((i) => i.type === 'expense').reduce((acc, i) => acc + Number(i.amount), 0);
   const netBalance = totalIncome - totalExpenses;
 
-  // Today's Specific Totals
   const todayStr = new Date().toDateString();
   const todaysItems = expenses.filter((i) => new Date(i.created_at).toDateString() === todayStr);
   const todaysIncome = todaysItems.filter((i) => i.type === 'income').reduce((acc, i) => acc + Number(i.amount), 0);
@@ -234,42 +231,32 @@ export default function Dashboard({ session }) {
         </button>
       </form>
 
-      {/* Group Controls */}
-      <div className="flex items-center justify-between pt-2">
-        <h3 className="text-lg font-bold text-slate-800 dark:text-white">Transaction History</h3>
+      {/* Group Controls + Hide/Show Items Switch */}
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+        <div className="flex items-center gap-3">
+          <h3 className="text-lg font-bold text-slate-800 dark:text-white">Transaction History</h3>
+          <button
+            type="button"
+            onClick={() => setHideItems(!hideItems)}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-indigo-500 transition"
+          >
+            {hideItems ? <Eye className="w-3.5 h-3.5 text-indigo-500" /> : <EyeOff className="w-3.5 h-3.5 text-slate-400" />}
+            {hideItems ? 'Show Items' : 'Hide Items'}
+          </button>
+        </div>
+
         <div className="flex items-center gap-1 bg-slate-200 dark:bg-slate-800 p-1 rounded-xl">
-          <button
-            onClick={() => setGroupBy('daily')}
-            className={`px-3 py-1 text-xs font-semibold rounded-lg transition ${
-              groupBy === 'daily' ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-white shadow-sm' : 'text-slate-500'
-            }`}
-          >
-            Daily
-          </button>
-          <button
-            onClick={() => setGroupBy('week')}
-            className={`px-3 py-1 text-xs font-semibold rounded-lg transition ${
-              groupBy === 'week' ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-white shadow-sm' : 'text-slate-500'
-            }`}
-          >
-            Weekly
-          </button>
-          <button
-            onClick={() => setGroupBy('month')}
-            className={`px-3 py-1 text-xs font-semibold rounded-lg transition ${
-              groupBy === 'month' ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-white shadow-sm' : 'text-slate-500'
-            }`}
-          >
-            Monthly
-          </button>
-          <button
-            onClick={() => setGroupBy('all')}
-            className={`px-3 py-1 text-xs font-semibold rounded-lg transition ${
-              groupBy === 'all' ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-white shadow-sm' : 'text-slate-500'
-            }`}
-          >
-            All
-          </button>
+          {['daily', 'week', 'month', 'all'].map((mode) => (
+            <button
+              key={mode}
+              onClick={() => setGroupBy(mode)}
+              className={`px-3 py-1 text-xs font-semibold rounded-lg capitalize transition ${
+                groupBy === mode ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-white shadow-sm' : 'text-slate-500'
+              }`}
+            >
+              {mode === 'week' ? 'Weekly' : mode === 'month' ? 'Monthly' : mode}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -287,10 +274,11 @@ export default function Dashboard({ session }) {
 
             return (
               <div key={groupTitle} className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
-                <div className="px-6 py-4 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2">
+                <div className={`px-6 py-4 bg-slate-50 dark:bg-slate-800/80 ${!hideItems ? 'border-b border-slate-200 dark:border-slate-700' : ''} flex flex-wrap items-center justify-between gap-2`}>
                   <div className="flex items-center gap-2">
                     <Calendar className="w-4 h-4 text-indigo-500" />
                     <h4 className="text-sm font-bold text-slate-800 dark:text-white">{groupTitle}</h4>
+                    <span className="text-[11px] text-slate-400">({items.length} items)</span>
                   </div>
                   <div className="flex items-center gap-4 text-xs font-semibold">
                     <span className="text-emerald-600 dark:text-emerald-400">+{formatCurrency(groupIncome)}</span>
@@ -301,24 +289,27 @@ export default function Dashboard({ session }) {
                   </div>
                 </div>
 
-                <div className="divide-y divide-slate-100 dark:divide-slate-700/50">
-                  {items.map((item) => (
-                    <div key={item.id} className="p-4 px-6 flex items-center justify-between hover:bg-slate-50/50 dark:hover:bg-slate-700/20 transition">
-                      <div>
-                        <h5 className="text-sm font-semibold text-slate-800 dark:text-white">{item.title}</h5>
-                        <span className="text-xs text-slate-400 capitalize">{item.category}</span>
+                {/* Items List (Hidden when hideItems is true) */}
+                {!hideItems && (
+                  <div className="divide-y divide-slate-100 dark:divide-slate-700/50">
+                    {items.map((item) => (
+                      <div key={item.id} className="p-4 px-6 flex items-center justify-between hover:bg-slate-50/50 dark:hover:bg-slate-700/20 transition">
+                        <div>
+                          <h5 className="text-sm font-semibold text-slate-800 dark:text-white">{item.title}</h5>
+                          <span className="text-xs text-slate-400 capitalize">{item.category}</span>
+                        </div>
+                        <div className="flex items-center gap-4">
+                          <span className={`text-sm font-bold ${item.type === 'income' ? 'text-emerald-500' : 'text-slate-700 dark:text-slate-200'}`}>
+                            {item.type === 'income' ? '+' : '-'}{formatCurrency(Number(item.amount))}
+                          </span>
+                          <button onClick={() => handleDeleteExpense(item.id)} className="text-slate-400 hover:text-red-500 transition">
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-4">
-                        <span className={`text-sm font-bold ${item.type === 'income' ? 'text-emerald-500' : 'text-slate-700 dark:text-slate-200'}`}>
-                          {item.type === 'income' ? '+' : '-'}{formatCurrency(Number(item.amount))}
-                        </span>
-                        <button onClick={() => handleDeleteExpense(item.id)} className="text-slate-400 hover:text-red-500 transition">
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                )}
               </div>
             );
           })
